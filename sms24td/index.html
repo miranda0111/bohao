@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -29,7 +29,7 @@
     .steps p{font-size:15px;line-height:25px}
     .manual .block{border:1px solid #B9B9B9;border-radius:8px;background:#fff;margin:8px 0}
     .manual .block p{padding:12px 16px;border-bottom:1px solid #eee}
-    .manual .block p:last-child{border-bottom:none}
+    .manual .block p:last-child{border-bottom:none;}
     
     /* 新增样式 */
     .contact-list {margin-top: 20px;}
@@ -71,6 +71,9 @@
     
     /* 备注样式 */
     .note-badge {display: inline-block; background: #f3e5f5; color: #7b1fa2; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 10px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+    
+    /* 用户编号样式 */
+    .userid-badge {display: inline-block; background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 10px; font-weight: bold;}
     
     /* 重复联系人高亮样式 */
     .duplicate-contact {background-color: #fff8e1; border-left: 4px solid #ffc107;}
@@ -137,7 +140,7 @@
         <p class="bold mt-10">第二步：选择要发送短信的联系人</p>
         
         <div id="columnInfo" class="column-info hidden">
-          已识别列：<span id="nameColumn">用户名称</span>、<span id="phoneColumn">电话</span>、<span id="mobileColumn">手机</span>、<span id="collectorColumn">催费员</span>、<span id="noteColumn">备注</span>、<span id="debtAmountColumn">欠费总额</span>、<span id="debtPeriodColumn">欠费期数</span>、<span id="addressColumn">用电地址</span>
+          已识别列：<span id="nameColumn">用户名称</span>、<span id="userIdColumn">用户编号</span>、<span id="phoneColumn">电话</span>、<span id="mobileColumn">手机</span>、<span id="collectorColumn">催费员</span>、<span id="noteColumn">备注</span>、<span id="debtAmountColumn">欠费总额</span>、<span id="debtPeriodColumn">欠费期数</span>、<span id="addressColumn">用电地址</span>
         </div>
         
         <div id="contactList" class="contact-list">
@@ -150,7 +153,7 @@
         <p class="tip duplicate-info" style="color:#ff8f00;font-weight:bold;">黄色背景表示重复联系人（姓名、电话和手机号相同）</p>
         <p class="tip">如果无法自动跳转，请手动点击短信按钮。</p>
       </div>
-      <p id="tips" class="tip">短信模板：尊敬的用户  "用户名称"  你好，"地址"，本月应缴电费为"欠费总额"元（含违约金"欠违约金"元），避免产生更多的违约金，请快速办理。微信搜索南网在线，点击左下角我的用电，选择电费查缴，输入手机号码或用户编号，进行绑定，即可进行缴费，如对用电量有问题，绑定后可查询日用电量，有疑问可以联系本机，本机为桥头供电客户经理。</p>
+      <p id="tips" class="tip">短信模板：【桥头供电提醒：预计24日停电】用户编号："用户编号"，名称："用户名称"，本次未缴总电费："欠费总额"元，用电地址："用电地址"，请尽快处理。</p>
     </section>
   </main>
 
@@ -163,6 +166,7 @@
       const tipsEl = document.getElementById('tips');
       const columnInfo = document.getElementById('columnInfo');
       const nameColumnEl = document.getElementById('nameColumn');
+      const userIdColumnEl = document.getElementById('userIdColumn');
       const phoneColumnEl = document.getElementById('phoneColumn');
       const mobileColumnEl = document.getElementById('mobileColumn');
       const collectorColumnEl = document.getElementById('collectorColumn');
@@ -359,7 +363,7 @@
           if (!jsonData || jsonData.length === 0) {
             showError('CSV文件中没有数据或数据格式不正确');
             return;
-        }
+          }
           
           // 处理数据
           const result = processExcelData(jsonData, filename);
@@ -509,6 +513,7 @@
       function detectColumns(headers) {
         const columnMap = {
           name: ['用户名称'],
+          userId: ['用户编号', '客户编号', '用户号'],
           phone: ['电话'],
           mobile: ['手机'],
           collector: ['催费员'],
@@ -520,6 +525,7 @@
         
         const result = {
           name: '',
+          userId: '',
           phone: '',
           mobile: '',
           collector: '',
@@ -540,6 +546,13 @@
             headerLower.includes(col.toLowerCase().replace(/\s+/g, '')) || 
             header === col)) {
             result.name = header;
+          }
+          
+          // 检查用户编号列
+          if (!result.userId && columnMap.userId.some(col => 
+            headerLower.includes(col.toLowerCase().replace(/\s+/g, '')) || 
+            header === col)) {
+            result.userId = header;
           }
           
           // 检查电话列
@@ -664,12 +677,22 @@
       
       // 生成短信内容
       function generateSMSContent(contact) {
-        // 根据模板生成短信内容
-        let smsContent = `尊敬的用户${contact.name}你好，地址为${contact.address}，本月应缴电费为${contact.debtAmount}元c，避免产生更多的违约金，请快速办理。微信搜索南网在线，点击左下角我的用电，选择电费查缴，输入手机号码或用户编号，进行绑定，即可进行缴费，如对用电量有问题，绑定后可查询日用电量，有疑问可以联系本机，本机为桥头供电客户经理。`;
-        
+        const userName = contact.name || '';
+        const userId = contact.userId || '';
+        const debtAmount = contact.debtAmount || '0.00';
+        const address = contact.address || '';
+
+        // 包含用户编号
+        let smsContent = `【桥头供电提醒：预计24日停电】用户编号：${userId}，名称：${userName}，本次未缴总电费：${debtAmount}元，用电地址：${address}，请尽快处理。`;
+
+        // 如果表中没有用户编号，则退回不含编号的写法
+        if (!userId) {
+          smsContent = `【桥头供电提醒：预计24日停电】名称：${userName}，本次未缴总电费：${debtAmount}元，用电地址：${address}，请尽快处理。`;
+        }
+
         // 计算字符数（中文算1个字符）
         const charCount = smsContent.length;
-        
+
         return {
           content: smsContent,
           charCount: charCount
@@ -837,9 +860,10 @@
         const columns = detectColumns(headers);
         
         // 显示识别的列信息
-        if (columns.name || columns.phone || columns.mobile || columns.collector || columns.note || 
+        if (columns.name || columns.userId || columns.phone || columns.mobile || columns.collector || columns.note || 
             columns.debtAmount || columns.debtPeriod || columns.address) {
           nameColumnEl.textContent = columns.name || '未识别';
+          userIdColumnEl.textContent = columns.userId || '未识别';
           phoneColumnEl.textContent = columns.phone || '未识别';
           mobileColumnEl.textContent = columns.mobile || '未识别';
           collectorColumnEl.textContent = columns.collector || '未识别';
@@ -858,6 +882,7 @@
         data.forEach(row => {
           try {
             const name = columns.name ? safeGetValue(row[columns.name]) : '';
+            const userId = columns.userId ? safeGetValue(row[columns.userId]) : '';
             const collector = columns.collector ? safeGetValue(row[columns.collector]) : '';
             const note = columns.note ? safeGetValue(row[columns.note]) : '';
             
@@ -903,6 +928,7 @@
             // 如果没有识别到专门的电话列，尝试从所有列中查找电话号码
             if (phoneNumbers.length === 0) {
               headers.forEach(header => {
+                if (header === columns.userId) return; // 跳过用户编号列，避免误判
                 const value = safeGetValue(row[header]);
                 if (value && /^[\d\s\-\(\)]{7,15}$/.test(value.replace(/[\s\-\(\)]/g, ''))) {
                   processPhoneString(value, '其他', phoneNumbers, rowProcessedPhones);
@@ -915,12 +941,14 @@
               // 生成短信内容
               const smsContent = generateSMSContent({
                 name: name,
+                userId: userId || '',
                 address: address || '',
                 debtAmount: debtAmount || '0.00'
               });
               
               localContacts.push({
                 name: name, // 原始名称，包含括号和数字
+                userId: userId, // 用户编号
                 cleanName: cleanNameForDuplicateDetection(name), // 清理后的名称，用于重复检测
                 collector: collector,
                 note: note,
@@ -1243,6 +1271,7 @@
             <div class="contact-name" onclick="toggleAddress(this)">
               <div class="contact-name-main">
                 ${contact.name} <!-- 显示原始名称，包含括号和数字 -->
+                ${contact.userId ? `<span class="userid-badge">编号: ${contact.userId}</span>` : ''}
                 ${contact.collector ? `<span class="collector-badge">${contact.collector}</span>` : ''}
                 ${noteHTML}
                 ${duplicateInfoHTML}
