@@ -4,9 +4,10 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta http-equiv="Content-type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Excel联系人拨号系统</title>
+  <title>Excel联系人拨号短信系统</title>
   <link rel="shortcut icon" href="static/favicon.ico" type="image/x-icon">
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="static/xlsx.full.min.js"></script>
+  <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');</script>
   <style>
     *{margin:0;padding:0;font-family:"PingFangSC-Regular","Microsoft YaHei","微软雅黑",verdana,sans-serif,Simsun,STXihei;}
     body{
@@ -23,6 +24,7 @@
     .btn{display:inline-block;text-decoration:none;border-radius:8px;min-width:120px;height:40px;line-height:40px;text-align:center;border:1px solid #3B78DD;color:#3B78DD;padding:0 14px;margin:6px}
     .btn.primary{background:#3B78DD;color:#fff;border-color:#3B78DD}
     .btn.gray{border-color:#999;color:#333}
+    .btn.success{background:#28a745;color:#fff;border-color:#28a745}
     .tip{font-size:14px;color:#656565;margin-top:12px;text-align:center}
     .hidden{display:none}
     .steps p{font-size:15px;line-height:25px}
@@ -68,6 +70,21 @@
     .filter-select {padding: 8px 12px; border: 1px solid #3B78DD; border-radius: 6px; font-size: 14px; min-width: 150px;}
     .collector-badge {display: inline-block; background: #e3f2fd; color: #1976d2; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 10px;}
     
+    /* 用户编号样式 */
+    .userid-badge {display: inline-block; background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 10px; font-weight: bold;}
+    
+    /* 短信预览样式 */
+    .sms-preview {margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 6px; border: 1px dashed #ddd; font-size: 14px; line-height: 1.6;}
+    .sms-preview-header {font-weight: bold; margin-bottom: 10px; color: #3B78DD;}
+    .sms-preview-content {white-space: pre-line; color: #333;}
+    .sms-char-count {text-align: right; font-size: 12px; color: #666; margin-top: 5px;}
+    
+    /* 短信开头辨识词设置 */
+    .sms-prefix-setting {margin: 16px 0; padding: 14px; background: #f0f8ff; border: 1px solid #d0e4ff; border-radius: 8px; text-align: center;}
+    .sms-prefix-setting label {font-weight: bold; margin-right: 8px;}
+    .sms-prefix-setting input {padding: 8px 12px; border: 1px solid #3B78DD; border-radius: 6px; font-size: 14px; width: 280px; max-width: 70%;}
+    .sms-prefix-setting .save-hint {font-size: 12px; color: #3B78DD; margin-left: 8px;}
+
     /* 备注样式 */
     .note-badge {display: inline-block; background: #f3e5f5; color: #7b1fa2; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 10px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
     
@@ -103,8 +120,8 @@
 </head>
 <body>
   <main role="main" aria-labelledby="title">
-    <h1 id="title" class="center bold mt-30">Excel联系人拨号系统</h1>
-    <p class="title-info center mt-5">上传Excel文件，自动识别联系人并拨打电话</p>
+    <h1 id="title" class="center bold mt-30">Excel联系人拨号短信系统</h1>
+    <p class="title-info center mt-5">上传Excel文件，自动识别联系人并拨打电话或发送短信</p>
     
     <div class="file-upload">
       <label for="excelFile" class="file-label">选择Excel文件</label>
@@ -136,15 +153,22 @@
         <p class="bold mt-10">第二步：选择要联系的人</p>
         
         <div id="columnInfo" class="column-info hidden">
-          已识别列：<span id="nameColumn">用户名称</span>、<span id="phoneColumn">电话</span>、<span id="mobileColumn">手机</span>、<span id="collectorColumn">催费员</span>、<span id="noteColumn">备注</span>、<span id="debtAmountColumn">欠费总额</span>、<span id="debtPeriodColumn">欠费期数</span>、<span id="addressColumn">用电地址</span>
+          已识别列：<span id="nameColumn">用户名称</span>、<span id="userIdColumn">用户编号</span>、<span id="phoneColumn">电话</span>、<span id="mobileColumn">手机</span>、<span id="collectorColumn">催费员</span>、<span id="noteColumn">备注</span>、<span id="debtAmountColumn">欠费总额</span>、<span id="debtPeriodColumn">欠费期数</span>、<span id="addressColumn">用电地址</span>
+        </div>
+
+        <!-- 短信开头辨识词设置 -->
+        <div id="smsPrefixSetting" class="sms-prefix-setting hidden">
+          <label for="smsPrefixInput">短信开头辨识词【提醒】：</label>
+          <input type="text" id="smsPrefixInput" value="【桥头供电提醒：欠费提醒】" placeholder="例如：【桥头供电提醒：欠费提醒】">
+          <span id="smsPrefixHint" class="save-hint"></span>
         </div>
         
         <div id="contactList" class="contact-list">
           <div class="empty-state">请先上传Excel文件</div>
         </div>
         
-        <p class="bold mt-10">第三步：联络成功</p>
-        <p>点击联系人旁边的"拨打电话"按钮即可直接呼叫。</p>
+        <p class="bold mt-10">第三步：拨打电话或发送短信</p>
+        <p>点击联系人旁边的"拨打电话"按钮即可直接呼叫，点击"发送短信"按钮即可跳转到短信应用发送。</p>
         <p class="tip" style="color:#3B78DD;">点击电话号码可直接复制该号码</p>
         <p class="tip auto-fixed-info">橙色号码表示已自动添加0769区号</p>
         <p class="tip duplicate-info" style="color:#ff8f00;font-weight:bold;">黄色背景表示重复联系人（姓名、电话和手机号相同）</p>
@@ -167,6 +191,7 @@
       const tipsEl = document.getElementById('tips');
       const columnInfo = document.getElementById('columnInfo');
       const nameColumnEl = document.getElementById('nameColumn');
+      const userIdColumnEl = document.getElementById('userIdColumn');
       const phoneColumnEl = document.getElementById('phoneColumn');
       const mobileColumnEl = document.getElementById('mobileColumn');
       const collectorColumnEl = document.getElementById('collectorColumn');
@@ -179,12 +204,16 @@
       const sheetSelector = document.getElementById('sheetSelector');
       const sheetSelect = document.getElementById('sheetSelect');
       const sheetInfo = document.getElementById('sheetInfo');
+      const smsPrefixSetting = document.getElementById('smsPrefixSetting');
+      const smsPrefixInput = document.getElementById('smsPrefixInput');
+      const smsPrefixHint = document.getElementById('smsPrefixHint');
       
       // 存储联系人数据
       let contacts = [];
       let collectors = [];
       let currentWorkbook = null;
       let currentSheetData = {};
+      let smsPrefix = '【桥头供电提醒：欠费提醒】';
       
       // 文件选择事件
       fileInput.addEventListener('change', function(e) {
@@ -200,6 +229,7 @@
         sheetSelector.classList.add('hidden');
         columnInfo.classList.add('hidden');
         filterSection.classList.add('hidden');
+        smsPrefixSetting.classList.add('hidden');
         
         const reader = new FileReader();
         reader.onload = function(e) {
@@ -513,6 +543,7 @@
       function detectColumns(headers) {
         const columnMap = {
           name: ['用户名称'],
+          userId: ['用户编号', '客户编号', '用户号'],
           phone: ['电话'],
           mobile: ['手机'],
           collector: ['催费员'],
@@ -524,6 +555,7 @@
         
         const result = {
           name: '',
+          userId: '',
           phone: '',
           mobile: '',
           collector: '',
@@ -544,6 +576,13 @@
             headerLower.includes(col.toLowerCase().replace(/\s+/g, '')) || 
             header === col)) {
             result.name = header;
+          }
+          
+          // 检查用户编号列
+          if (!result.userId && columnMap.userId.some(col => 
+            headerLower.includes(col.toLowerCase().replace(/\s+/g, '')) || 
+            header === col)) {
+            result.userId = header;
           }
           
           // 检查电话列
@@ -664,6 +703,30 @@
         cleaned = cleaned.replace(/\d+/g, '');
         // 去除可能的多余空格并返回
         return cleaned.trim();
+      }
+      
+      // 生成短信内容
+      function generateSMSContent(contact) {
+        const userName = contact.name || '';
+        const userId = contact.userId || '';
+        const debtAmount = contact.debtAmount || '0.00';
+        const address = contact.address || '';
+
+        // 包含用户编号
+        let smsContent = `${smsPrefix}用户编号：${userId}，名称：${userName}，本次未缴总电费：${debtAmount}元，用电地址：${address}，请尽快处理。`;
+
+        // 如果表中没有用户编号，则退回不含编号的写法
+        if (!userId) {
+          smsContent = `${smsPrefix}名称：${userName}，本次未缴总电费：${debtAmount}元，用电地址：${address}，请尽快处理。`;
+        }
+
+        // 计算字符数（中文算1个字符）
+        const charCount = smsContent.length;
+
+        return {
+          content: smsContent,
+          charCount: charCount
+        };
       }
       
       // 检测重复联系人
@@ -827,9 +890,10 @@
         const columns = detectColumns(headers);
         
         // 显示识别的列信息
-        if (columns.name || columns.phone || columns.mobile || columns.collector || columns.note || 
+        if (columns.name || columns.userId || columns.phone || columns.mobile || columns.collector || columns.note || 
             columns.debtAmount || columns.debtPeriod || columns.address) {
           nameColumnEl.textContent = columns.name || '未识别';
+          userIdColumnEl.textContent = columns.userId || '未识别';
           phoneColumnEl.textContent = columns.phone || '未识别';
           mobileColumnEl.textContent = columns.mobile || '未识别';
           collectorColumnEl.textContent = columns.collector || '未识别';
@@ -840,6 +904,10 @@
           columnInfo.classList.remove('hidden');
         }
         
+        // 显示短信开头辨识词设置
+        smsPrefixSetting.classList.remove('hidden');
+        smsPrefixInput.value = smsPrefix;
+        
         // 收集所有催费员用于筛选
         const collectorSet = new Set();
         
@@ -848,6 +916,7 @@
         data.forEach(row => {
           try {
             const name = columns.name ? safeGetValue(row[columns.name]) : '';
+            const userId = columns.userId ? safeGetValue(row[columns.userId]) : '';
             const collector = columns.collector ? safeGetValue(row[columns.collector]) : '';
             const note = columns.note ? safeGetValue(row[columns.note]) : '';
             
@@ -893,6 +962,7 @@
             // 如果没有识别到专门的电话列，尝试从所有列中查找电话号码
             if (phoneNumbers.length === 0) {
               headers.forEach(header => {
+                if (header === columns.userId) return; // 跳过用户编号列，避免误判
                 const value = safeGetValue(row[header]);
                 if (value && /^[\d\s\-\(\)]{7,15}$/.test(value.replace(/[\s\-\(\)]/g, ''))) {
                   processPhoneString(value, '其他', phoneNumbers, rowProcessedPhones);
@@ -902,8 +972,17 @@
             
             // 创建联系人条目
             if (name) {
+              // 生成短信内容
+              const smsContent = generateSMSContent({
+                name: name,
+                userId: userId || '',
+                address: address || '',
+                debtAmount: debtAmount || '0.00'
+              });
+              
               localContacts.push({
                 name: name, // 原始名称，包含括号和数字
+                userId: userId, // 用户编号
                 cleanName: cleanNameForDuplicateDetection(name), // 清理后的名称，用于重复检测
                 collector: collector,
                 note: note,
@@ -911,7 +990,10 @@
                 debtPeriod: debtPeriod,
                 address: address,
                 phones: phoneNumbers,
-                showAddress: false // 控制地址显示状态
+                smsContent: smsContent.content,
+                smsCharCount: smsContent.charCount,
+                showAddress: false, // 控制地址显示状态
+                showSMS: false // 控制短信预览显示状态
               });
               validContacts++;
             }
@@ -1124,6 +1206,32 @@
         }, 1500);
       }
       
+      // 切换短信预览显示状态
+      function toggleSMSPreview(element) {
+        const contactItem = element.closest('.contact-item');
+        const contactIndex = Array.from(contactItem.parentNode.children).indexOf(contactItem) - 1; // 减去计数元素
+        
+        // 获取当前联系人数据
+        const selectedCollector = collectorFilter.value;
+        const filteredContacts = selectedCollector === 'all' ? 
+          contacts : contacts.filter(contact => contact.collector === selectedCollector);
+        
+        if (contactIndex >= 0 && contactIndex < filteredContacts.length) {
+          const contact = filteredContacts[contactIndex];
+          contact.showSMS = !contact.showSMS;
+          
+          // 更新DOM
+          const smsPreviewEl = contactItem.querySelector('.sms-preview');
+          if (smsPreviewEl) {
+            if (contact.showSMS) {
+              smsPreviewEl.classList.remove('hidden');
+            } else {
+              smsPreviewEl.classList.add('hidden');
+            }
+          }
+        }
+      }
+      
       // 渲染联系人列表
       function renderContactList() {
         if (contacts.length === 0) {
@@ -1197,6 +1305,8 @@
             contact.phones.forEach(phone => {
               if (phone.isValid) {
                 const numberClass = phone.isAutoFixed ? 'phone-number auto-fixed copy-phone' : 'phone-number copy-phone';
+                // 生成短信链接
+                const smsHref = `sms:${phone.number}?body=${encodeURIComponent(contact.smsContent)}`;
                 phonesHTML += `
                   <div class="phone-row">
                     <div class="phone-type">${phone.type}</div>
@@ -1207,6 +1317,8 @@
                     </div>
                     <div class="phone-actions">
                       <a href="tel:${phone.number}" class="btn primary call-btn">拨打电话</a>
+                      <a href="${smsHref}" class="btn success sms-btn">发送短信</a>
+                      <button type="button" class="btn gray preview-btn" onclick="toggleSMSPreview(this)">预览短信</button>
                     </div>
                   </div>
                 `;
@@ -1226,10 +1338,20 @@
             phonesHTML = `<div class="no-phones">无有效电话号码</div>`;
           }
           
+          // 构建短信预览HTML
+          const smsPreviewHTML = `
+            <div class="sms-preview ${contact.showSMS ? '' : 'hidden'}">
+              <div class="sms-preview-header">短信内容预览：</div>
+              <div class="sms-preview-content">${contact.smsContent}</div>
+              <div class="sms-char-count">字符数：${contact.smsCharCount}</div>
+            </div>
+          `;
+          
           contactItem.innerHTML = `
             <div class="contact-name" onclick="toggleAddress(this)">
               <div class="contact-name-main">
                 ${contact.name} <!-- 显示原始名称，包含括号和数字 -->
+                ${contact.userId ? `<span class="userid-badge">编号: ${contact.userId}</span>` : ''}
                 ${contact.collector ? `<span class="collector-badge">${contact.collector}</span>` : ''}
                 ${noteHTML}
                 ${duplicateInfoHTML}
@@ -1244,6 +1366,7 @@
             <div class="phone-section">
               ${phonesHTML}
             </div>
+            ${smsPreviewHTML}
           `;
           
           contactList.appendChild(contactItem);
@@ -1273,6 +1396,24 @@
           });
         });
         
+        // 绑定发送短信按钮事件
+        document.querySelectorAll('.sms-btn').forEach(btn => {
+          btn.addEventListener('click', function(e) {
+            // 检测浏览器环境
+            const ua = navigator.userAgent || '';
+            const isWeChat = /MicroMessenger/i.test(ua);
+            const isUC = /UCBrowser/i.test(ua);
+            
+            if (isWeChat) {
+              e.preventDefault();
+              tipsEl.textContent = '您在微信内打开，无法直接发送短信，请使用系统浏览器打开此页面。';
+            } else if (isUC) {
+              e.preventDefault();
+              tipsEl.textContent = 'UC 浏览器可能拦截自动跳转，请直接点击短信按钮完成发送。';
+            }
+          });
+        });
+        
         // 绑定复制号码事件
         document.querySelectorAll('.copy-phone').forEach(el => {
           el.addEventListener('click', function() {
@@ -1283,6 +1424,29 @@
       
       // 将toggleAddress函数暴露给全局作用域
       window.toggleAddress = toggleAddress;
+      window.toggleSMSPreview = toggleSMSPreview;
+      
+      // 短信开头辨识词修改事件（实时更新，重新生成所有联系人短信内容）
+      smsPrefixInput.addEventListener('input', function() {
+        const newPrefix = this.value.trim();
+        smsPrefix = newPrefix || '【提醒】';
+        smsPrefixHint.textContent = '已更新，短信将使用新开头';
+        
+        // 重新生成所有联系人的短信内容
+        contacts.forEach(contact => {
+          const smsContent = generateSMSContent({
+            name: contact.name,
+            userId: contact.userId || '',
+            address: contact.address || '',
+            debtAmount: contact.debtAmount || '0.00'
+          });
+          contact.smsContent = smsContent.content;
+          contact.smsCharCount = smsContent.charCount;
+        });
+        
+        // 重新渲染列表以刷新短信链接和预览
+        renderContactList();
+      });
       
       // 检测浏览器环境
       const ua = navigator.userAgent || '';
